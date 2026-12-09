@@ -202,47 +202,97 @@ python src/dashboard.py
 
 These are the two canonical CORE runtime commands.
 
-### Running the terminal application
+### Running the terminal application (TD11-TD12 final state)
 
-Run the command from the repository root, so that the relative path
-`data/sample/` is found:
+Result: MarketPulse compares **AAPL (Apple Inc.)** with its benchmark
+**SP500 (S&P 500)** over **1 month** of **daily** data and computes the period
+return of each series, the relative performance (percentage points) and the
+two base 100 series.
 
-```bash
-python src/main.py
+Architecture: one calculation chain.
+
+```text
+Providers (APPROVED_SAMPLE) -> Analytics (align_series, returns, base 100)
+  -> build_market_snapshot() (one dict) -> CLI (src/main.py) / Dash (src/dashboard.py)
 ```
 
-At the current stage the application reads `data/sample/instruments.json` and
-`data/sample/prices.csv` and uses only the Python standard library.
+The dashboard never calls a provider and never recomputes returns: it only
+displays the snapshot dictionary.
 
-Expected terminal output on the sample data:
+#### Quick start in a fresh environment
+
+```bash
+git clone https://github.com/ctaifou/esilv-marketpulse-g02-t0619.git
+cd esilv-marketpulse-g02-t0619
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install -r requirements.txt
+python src/main.py
+python src/dashboard.py            # http://127.0.0.1:8050 (Ctrl+C to stop)
+python -m pytest -q                # snapshot + CLI/Dash consistency tests
+```
+
+Requires Python 3.10+. In Codespaces, open the forwarded port 8050.
+
+Expected terminal output (APPROVED_SAMPLE):
 
 ```text
 === MarketPulse ===
-Market configuration
-Period  : 1 month
-Interval: Daily
+Provider : APPROVED_SAMPLE
+Period   : 1 month
+Interval : Daily
 
-Instrument
-AAPL - Apple Inc.
-Observations : 21
-First date   : 2026-09-01
-Last date    : 2026-09-30
-First close  : 250.00 USD
-Last close   : 266.20 USD
+Instrument : AAPL - Apple Inc.
+Benchmark  : SP500 - S&P 500
+Common dates : 21 (2026-09-01 -> 2026-09-30)
 
-Benchmark
-SP500 - S&P 500
-Observations : 21
-First date   : 2026-09-01
-Last date    : 2026-09-30
-First close  : 6600.00
-Last close   : 6742.00
+AAPL period return   : +6.48 %
+SP500 period return : +2.15 %
+Relative performance  : +4.33 pts
+
+Base 100
+AAPL   : 100.00 -> 106.48
+SP500  : 100.00 -> 102.15
 ```
 
-If the command fails with a file-not-found error, check that your terminal is
-in the repository root (`pwd`).
+#### Dashboard features
 
-The instructor starter repository does not necessarily contain every later-stage student file on day one. Files appear progressively during the lab sequence.
+- Header: provider, period, interval.
+- Four cards: AAPL return, SP500 return, relative performance, observed period
+  (number of common dates, first and last date).
+- Base 100 chart with reference line at 100, custom tooltips, 7-day / all range
+  selector.
+- Dark / light theme button (outside the rebuilt header, so its click counter
+  is never reset) and a "Benchmark" checklist to show or hide the SP500 trace.
+  Both controls keep their state independently; KPIs never change.
+- Table of the last five common dates and CSV export of the aligned base 100
+  series.
+
+#### Provider modes
+
+- `APPROVED_SAMPLE` (default, reproducible): reads
+  `data/sample/bloomberg_reference_sample.json`, an instructor-approved
+  teaching fixture. It is **not** LIVE Bloomberg evidence.
+- `LIVE`: the hook `fetch_raw_bloomberg_history()` is intentionally not
+  implemented and raises `NotImplementedError`. A Bloomberg Terminal session
+  opened through Splashtop does not make `blpapi` reachable from Codespaces;
+  LIVE would require an authorized environment with an operational API session.
+  No LIVE result is ever simulated.
+
+#### Validation
+
+- `tests/test_snapshot.py`: 0 and 1 common dates are refused with `ValueError`;
+  2 common dates are accepted and the snapshot keeps all its keys.
+- `tests/test_consistency.py`: same dates in both base 100 series, first point
+  equal to 100, `instrument_return - benchmark_return == relative_performance`
+  (with tolerance), Plotly traces equal to the snapshot series, benchmark
+  hiding, CSV export.
+
+Remaining limits: LIVE Bloomberg not operational from the course environment;
+data are illustrative teaching values.
+
+If a command fails with a file-not-found error, check that your terminal is in
+the repository root (`pwd`).
 
 ## Installation
 
